@@ -1,0 +1,178 @@
+{
+  "name": "Learn-Grow-Weekly-Posts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 2,5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-tue-fri-9am",
+      "name": "Schedule Trigger (Tue & Fri 9:00 AM IST)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-640, 120]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT a.* FROM \"Article\" a LEFT JOIN \"Post\" p ON p.\"articleId\" = a.\"id\" WHERE a.\"analyzedAt\" IS NOT NULL AND a.\"publishedAt\" >= NOW() - INTERVAL '7 days' AND p.\"id\" IS NULL ORDER BY a.\"importanceScore\" DESC NULLS LAST, a.\"relevanceScore\" DESC NULLS LAST, a.\"publishedAt\" DESC LIMIT 10;"
+      },
+      "id": "pg-fetch-recent",
+      "name": "PostgreSQL: Fetch Recent News",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [-380, 120],
+      "credentials": {
+        "postgres": {
+          "id": "CONFIGURE_POSTGRES_CREDENTIAL",
+          "name": "PostgreSQL Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nif (rows.length === 0) return [];\nrows.sort((a, b) => {\n  const bonusA = (a.verificationStatus === 'OFFICIAL_ANNOUNCEMENT' || a.verificationStatus === 'PRIMARY_RESEARCH') ? 2 : 0;\n  const bonusB = (b.verificationStatus === 'OFFICIAL_ANNOUNCEMENT' || b.verificationStatus === 'PRIMARY_RESEARCH') ? 2 : 0;\n  return ((b.importanceScore || 5) * 2 + (b.relevanceScore || 5) + bonusB) - ((a.importanceScore || 5) * 2 + (a.relevanceScore || 5) + bonusA);\n});\nreturn [{ json: rows[0] }];"
+      },
+      "id": "code-select-topic",
+      "name": "Code: Select Best Topics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-120, 120]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1/interactions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-goog-api-key", "value": "={{ $env.GEMINI_API_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gemini-4-hydrogen', store: false, system_instruction: 'Write a 250-400 word technical Learn & Grow post for backend and AI engineers. No hype, no invented benchmarks, preserve original source URL.', input: `Headline: ${$json.title}\\nPublisher: ${$json.publisher}\\nURL: ${$json.canonicalUrl}\\nSummary: ${$json.summary}\\nTechnical Innovation: ${$json.technicalInnovation}\\n<article_data>\\n${($json.content || $json.description || '').slice(0, 6000)}\\n</article_data>`, response_format: { type: 'text', mime_type: 'application/json', schema: { type: 'object', properties: { headline: { type: 'string' }, whatHappened: { type: 'string' }, whatIsTechnicallyNew: { type: 'string' }, whyShouldDevelopersCare: { type: 'string' }, practicalLearning: { type: 'string' }, conclusion: { type: 'string' } }, required: ['headline','whatHappened','whatIsTechnicallyNew','whyShouldDevelopersCare','practicalLearning','conclusion'] } } }) }}",
+        "options": {
+          "timeout": 45000,
+          "retry": { "maxTries": 3, "waitBetweenTries": 2000 }
+        }
+      },
+      "id": "http-gemini-post",
+      "name": "Gemini API HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [140, 120]
+    },
+    {
+      "parameters": {
+        "jsCode": "const article = $('Code: Select Best Topics').first().json;\nconst raw = $input.first().json;\nconst steps = raw.steps || [];\nconst lastStep = [...steps].reverse().find(s => s.type === 'model_output');\nconst text = lastStep?.content?.map(c => c.text || '').join('') || raw.output_text || '';\nconst cleaned = text.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();\nconst parsed = JSON.parse(cleaned);\nconst markdown = [\n  `# ${parsed.headline}`,\n  '',\n  '## 1. What happened?',\n  parsed.whatHappened,\n  '',\n  '## 2. What is technically new?',\n  parsed.whatIsTechnicallyNew,\n  '',\n  '## 3. Why should developers care?',\n  parsed.whyShouldDevelopersCare,\n  '',\n  '## 4. Practical learning',\n  parsed.practicalLearning,\n  '',\n  '## 5. Conclusion',\n  parsed.conclusion,\n  '',\n  `Source: ${article.canonicalUrl}`\n].join('\\n');\nconst wordCount = markdown.trim().split(/\\s+/).length;\nreturn [{ json: { articleId: article.id, title: parsed.headline, content: markdown, wordCount, sourceUrl: article.canonicalUrl } }];"
+      },
+      "id": "code-validate-post",
+      "name": "Code: Validate Generated Post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 120]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO \"Post\" (\"id\", \"articleId\", \"title\", \"content\", \"status\", \"wordCount\", \"createdAt\", \"updatedAt\") VALUES (gen_random_uuid()::text, $1, $2, $3, 'DRAFT', $4, NOW(), NOW()) RETURNING *;",
+        "options": {
+          "queryReplacement": "={{ [$json.articleId, $json.title, $json.content, $json.wordCount] }}"
+        }
+      },
+      "id": "pg-save-draft",
+      "name": "PostgreSQL: Save Draft",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [620, 120],
+      "credentials": {
+        "postgres": {
+          "id": "CONFIGURE_POSTGRES_CREDENTIAL",
+          "name": "PostgreSQL Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $env.RECIPIENT_EMAIL }}",
+        "subject": "={{ `[Learn & Grow Draft] ${$('Code: Validate Generated Post').first().json.title}` }}",
+        "message": "={{ `<p>A new Learn &amp; Grow technical post draft (${$('Code: Validate Generated Post').first().json.wordCount} words) is ready for your review and approval:</p><pre>${$('Code: Validate Generated Post').first().json.content}</pre><p><strong>Note:</strong> Drafts are never auto-published. Review and approve in the dashboard.</p>` }}"
+      },
+      "id": "gmail-send-draft",
+      "name": "Gmail: Send Post Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [860, 120],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CONFIGURE_GMAIL_OAUTH2_CREDENTIAL",
+          "name": "Gmail OAuth2 Account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "error-trigger-weekly",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [140, 360]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO \"AutomationExecution\" (\"id\", \"workflowName\", \"status\", \"triggerType\", \"startedAt\", \"completedAt\", \"errorMessage\") VALUES (gen_random_uuid()::text, 'Learn-Grow-Weekly-Posts', 'FAILED', 'N8N', NOW(), NOW(), $1);",
+        "options": {
+          "queryReplacement": "={{ [$json.execution?.error?.message || 'Weekly post workflow failed'] }}"
+        }
+      },
+      "id": "pg-log-weekly-error",
+      "name": "PostgreSQL: Log Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [380, 360],
+      "credentials": {
+        "postgres": {
+          "id": "CONFIGURE_POSTGRES_CREDENTIAL",
+          "name": "PostgreSQL Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Tue & Fri 9:00 AM IST)": {
+      "main": [[{ "node": "PostgreSQL: Fetch Recent News", "type": "main", "index": 0 }]]
+    },
+    "PostgreSQL: Fetch Recent News": {
+      "main": [[{ "node": "Code: Select Best Topics", "type": "main", "index": 0 }]]
+    },
+    "Code: Select Best Topics": {
+      "main": [[{ "node": "Gemini API HTTP Request", "type": "main", "index": 0 }]]
+    },
+    "Gemini API HTTP Request": {
+      "main": [[{ "node": "Code: Validate Generated Post", "type": "main", "index": 0 }]]
+    },
+    "Code: Validate Generated Post": {
+      "main": [[{ "node": "PostgreSQL: Save Draft", "type": "main", "index": 0 }]]
+    },
+    "PostgreSQL: Save Draft": {
+      "main": [[{ "node": "Gmail: Send Post Draft", "type": "main", "index": 0 }]]
+    },
+    "Error Trigger": {
+      "main": [[{ "node": "PostgreSQL: Log Error", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  }
+}
