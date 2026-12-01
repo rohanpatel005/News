@@ -76,6 +76,22 @@ npm run build
 
 This repository is configured via root [vercel.json](./vercel.json), [package.json](./package.json) workspaces, and [api/index.ts](./api/index.ts) so the **entire application** (React frontend + Express API + Prisma + Vercel Cron) deploys as a **single Vercel project**.
 
+> **Important Vercel Setting:** In **Vercel → Project Settings → General → Root Directory**, leave it **blank / `.`** (do **not** set it to `backend` or `frontend`).
+
+---
+
+## Docker Deployment (Full Stack via Docker Compose)
+
+Run PostgreSQL, Backend API, and Nginx-served Frontend in one command:
+```bash
+# Ensure .env exists (copied from .env.example with your GEMINI_API_KEY & secrets)
+docker compose up -d --build
+```
+- **Frontend:** `http://localhost:8080`
+- **Backend API:** `http://localhost:4000/api/health`
+- **PostgreSQL:** `localhost:5432`
+- Prisma migrations run automatically on backend container startup (`npx prisma migrate deploy`), and the 9 initial RSS feeds auto-bootstrap on first API request.
+
 ### 1. Prepare a Hosted PostgreSQL Database
 Create a free PostgreSQL database on **Neon** or **Supabase**, copy the pooled connection string (`DATABASE_URL`), and push the schema once from your machine:
 ```bash
