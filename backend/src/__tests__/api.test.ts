@@ -50,4 +50,19 @@ describe('Backend API Auth & Health', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('allows same-host Origin header for Vercel deployments and rejects untrusted origins', async () => {
+    const allowedRes = await request(app)
+      .get('/api/health')
+      .set('host', 'pulseai.vercel.app')
+      .set('origin', 'https://pulseai.vercel.app');
+    expect(allowedRes.status).toBe(200);
+    expect(allowedRes.headers['access-control-allow-origin']).toBe('https://pulseai.vercel.app');
+
+    const blockedRes = await request(app)
+      .get('/api/health')
+      .set('host', 'pulseai.vercel.app')
+      .set('origin', 'https://evil-site.example');
+    expect(blockedRes.status).toBe(500);
+  });
 });

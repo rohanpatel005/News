@@ -194,19 +194,25 @@ Requirements:
 
     let analyzed = 0;
     let failed = 0;
+    const concurrency = 3;
 
-    for (const item of pending) {
-      try {
-        await this.analyzeArticleById(item.id);
-        analyzed++;
-      } catch (err) {
-        failed++;
-        logger.error('Failed to analyze article with Gemini', {
-          articleId: item.id,
-          title: item.title,
-          err,
-        });
-      }
+    for (let i = 0; i < pending.length; i += concurrency) {
+      const chunk = pending.slice(i, i + concurrency);
+      await Promise.all(
+        chunk.map(async (item) => {
+          try {
+            await this.analyzeArticleById(item.id);
+            analyzed++;
+          } catch (err) {
+            failed++;
+            logger.error('Failed to analyze article with Gemini', {
+              articleId: item.id,
+              title: item.title,
+              err,
+            });
+          }
+        })
+      );
     }
 
     return { analyzed, failed };

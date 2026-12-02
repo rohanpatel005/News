@@ -14,20 +14,43 @@ export function createApp() {
 
   app.use(helmet());
 
-  const allowedOrigins = env.CORS_ORIGIN.split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
+  const allowedOrigins = new Set(
+    env.CORS_ORIGIN.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean)
+  );
+
+  for (const vercelHost of [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    if (vercelHost) {
+      allowedOrigins.add(`https://${vercelHost}`);
+    }
+  }
 
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
-          callback(null, true);
-        } else {
-          callback(new Error(`Origin ${origin} not allowed by CORS`));
+    cors((req, callback) => {
+      const origin = req.header('origin');
+      if (!origin || allowedOrigins.has('*') || allowedOrigins.has(origin)) {
+        callback(null, { origin: true, credentials: true });
+        return;
+      }
+
+      // Allow same-host browser requests (essential for Vercel preview/custom domains)
+      const requestHost = req.header('x-forwarded-host') || req.header('host');
+      try {
+        const originHost = new URL(origin).host;
+        if (requestHost && originHost === requestHost) {
+          callback(null, { origin: true, credentials: true });
+          return;
         }
-      },
-      credentials: true,
+      } catch {
+        // Malformed Origin header falls through to rejection
+      }
+
+      callback(new Error(`Origin ${origin} not allowed by CORS`));
     })
   );
 

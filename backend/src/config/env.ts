@@ -11,38 +11,43 @@ const booleanFlag = z
   .optional()
   .transform((val) => val === 'true' || val === '1');
 
+const emptyToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((val) => (typeof val === 'string' && val.trim() === '' ? undefined : val), schema);
+
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  CORS_ORIGIN: z.string().default('http://localhost:5173'),
-  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  NODE_ENV: emptyToUndefined(z.enum(['development', 'test', 'production']).default('development')),
+  PORT: emptyToUndefined(z.coerce.number().int().min(1).max(65535).default(4000)),
+  CORS_ORIGIN: emptyToUndefined(z.string().default('http://localhost:5173')),
+  LOG_LEVEL: emptyToUndefined(z.enum(['debug', 'info', 'warn', 'error']).default('info')),
 
-  DATABASE_URL: z
-    .string()
-    .min(1, 'DATABASE_URL is required')
-    .default('postgresql://postgres:postgres@localhost:5432/tech_news_platform?schema=public'),
+  DATABASE_URL: emptyToUndefined(
+    z
+      .string()
+      .min(1, 'DATABASE_URL is required')
+      .default('postgresql://postgres:postgres@localhost:5432/tech_news_platform?schema=public')
+  ),
 
-  API_AUTH_TOKEN: z.string().default('dev-local-api-token-change-in-production'),
-  N8N_WEBHOOK_SECRET: z.string().default('dev-n8n-webhook-secret-change-in-production'),
-  CRON_SECRET: z.string().optional(),
-  ENCRYPTION_KEY: z.string().optional(),
+  API_AUTH_TOKEN: emptyToUndefined(z.string().default('dev-local-api-token-change-in-production')),
+  N8N_WEBHOOK_SECRET: emptyToUndefined(z.string().default('dev-n8n-webhook-secret-change-in-production')),
+  CRON_SECRET: emptyToUndefined(z.string().optional()),
+  ENCRYPTION_KEY: emptyToUndefined(z.string().optional()),
   ALLOW_DEV_OPEN_AUTH: booleanFlag,
 
-  GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default('gemini-4-hydrogen'),
-  GEMINI_TIMEOUT_MS: z.coerce.number().int().min(5000).max(180000).default(45000),
+  GEMINI_API_KEY: emptyToUndefined(z.string().optional()),
+  GEMINI_MODEL: emptyToUndefined(z.string().default('gemini-4-hydrogen')),
+  GEMINI_TIMEOUT_MS: emptyToUndefined(z.coerce.number().int().min(5000).max(180000).default(45000)),
 
-  GMAIL_USER: z.string().optional(),
-  GOOGLE_CLIENT_ID: z.string().optional(),
-  GOOGLE_CLIENT_SECRET: z.string().optional(),
-  GOOGLE_REFRESH_TOKEN: z.string().optional(),
+  GMAIL_USER: emptyToUndefined(z.string().optional()),
+  GOOGLE_CLIENT_ID: emptyToUndefined(z.string().optional()),
+  GOOGLE_CLIENT_SECRET: emptyToUndefined(z.string().optional()),
+  GOOGLE_REFRESH_TOKEN: emptyToUndefined(z.string().optional()),
 
-  SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z.coerce.number().int().default(587),
+  SMTP_HOST: emptyToUndefined(z.string().optional()),
+  SMTP_PORT: emptyToUndefined(z.coerce.number().int().default(587)),
   SMTP_SECURE: booleanFlag,
-  SMTP_USER: z.string().optional(),
-  SMTP_PASS: z.string().optional(),
-  EMAIL_FROM: z.string().default('AI Tech News Briefing <noreply@example.com>'),
+  SMTP_USER: emptyToUndefined(z.string().optional()),
+  SMTP_PASS: emptyToUndefined(z.string().optional()),
+  EMAIL_FROM: emptyToUndefined(z.string().default('AI Tech News Briefing <noreply@example.com>')),
 
   ENABLE_APP_SCHEDULER: z
     .string()
@@ -51,13 +56,13 @@ const envSchema = z.object({
       if (process.env.VERCEL === '1') return false;
       return val !== 'false' && val !== '0';
     }),
-  DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
-  DEFAULT_RECIPIENT_EMAIL: z.string().email().default('engineer@example.com'),
+  DEFAULT_TIMEZONE: emptyToUndefined(z.string().default('Asia/Kolkata')),
+  DEFAULT_RECIPIENT_EMAIL: emptyToUndefined(z.string().email().default('engineer@example.com')),
 
-  N8N_API_URL: z.string().optional(),
-  N8N_API_KEY: z.string().optional(),
-  N8N_DAILY_WEBHOOK_URL: z.string().optional(),
-  N8N_WEEKLY_WEBHOOK_URL: z.string().optional(),
+  N8N_API_URL: emptyToUndefined(z.string().optional()),
+  N8N_API_KEY: emptyToUndefined(z.string().optional()),
+  N8N_DAILY_WEBHOOK_URL: emptyToUndefined(z.string().optional()),
+  N8N_WEEKLY_WEBHOOK_URL: emptyToUndefined(z.string().optional()),
 });
 
 const parsed = envSchema.safeParse(process.env);

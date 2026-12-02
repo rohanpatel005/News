@@ -2,17 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm install",
-  "buildCommand": "npx prisma generate --schema=backend/prisma/schema.prisma && npm --prefix backend run build && npm --prefix frontend run build",
+  "buildCommand": "npm --prefix backend run db:generate && npm --prefix backend run build && npm --prefix frontend run build",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/**/*.ts": {
       "maxDuration": 60,
-      "includeFiles": "backend/prisma/**"
+      "includeFiles": "{backend/dist/**,backend/prisma/**,node_modules/.prisma/**,backend/node_modules/.prisma/**}"
     }
   },
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }
   ],
