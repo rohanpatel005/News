@@ -71,8 +71,8 @@ describe('Article Normalizer & Canonicalizer', () => {
   });
 });
 
-describe('News Filtering Service', () => {
-  it('accepts technical AI/backend articles and rejects spam/stale/offtopic items', () => {
+describe('News Filtering Service (AI-Only)', () => {
+  it('accepts AI-related articles and rejects non-AI, spam, and stale items', () => {
     const filter = new NewsFilteringService();
     const now = new Date();
     const old = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
@@ -81,13 +81,24 @@ describe('News Filtering Service', () => {
       {
         sourceId: 's1',
         sourceName: 'Ars Technica',
+        sourceCategory: 'LLM Research',
+        title: 'New open-weights reasoning LLM outperforms benchmarks on local inference',
+        canonicalUrl: 'https://arstechnica.com/open-weights-llm',
+        publisher: 'Ars Technica',
+        publishedAt: now,
+        description: 'Deep dive into transformer quantization and agentic tool calling.',
+        content: 'Full technical details on LLM inference.',
+      },
+      {
+        sourceId: 's1b',
+        sourceName: 'Ars Technica',
         sourceCategory: 'Backend Engineering',
         title: 'PostgreSQL 18 improves async IO for distributed backend services',
         canonicalUrl: 'https://arstechnica.com/postgres-18',
         publisher: 'Ars Technica',
         publishedAt: now,
-        description: 'New backend database architecture details.',
-        content: 'Full technical details.',
+        description: 'New relational database storage engine tuning.',
+        content: 'Non-AI backend database details.',
       },
       {
         sourceId: 's2',
@@ -114,7 +125,8 @@ describe('News Filtering Service', () => {
     ]);
 
     expect(result.accepted).toHaveLength(1);
-    expect(result.rejectedCount).toBe(2);
+    expect(result.accepted[0].title).toContain('reasoning LLM');
+    expect(result.rejectedCount).toBe(3);
   });
 });
 

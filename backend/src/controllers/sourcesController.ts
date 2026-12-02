@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { isDatabaseUnavailableError, liveStore } from '../lib/liveStore.js';
 import { validateUrlSyntax } from '../lib/ssrf.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { NewsFetcherService } from '../services/rss/NewsFetcherService.js';
@@ -26,13 +28,21 @@ export const updateSourceSchema = z.object({
 });
 
 export async function listSources(_req: Request, res: Response) {
-  const sources = await prisma.newsSource.findMany({
-    orderBy: [{ isEnabled: 'desc' }, { name: 'asc' }],
-    include: {
-      _count: { select: { articles: true } },
-    },
-  });
-  res.json({ success: true, data: sources });
+  try {
+    const sources = await prisma.newsSource.findMany({
+      orderBy: [{ isEnabled: 'desc' }, { name: 'asc' }],
+      include: {
+        _count: { select: { articles: true } },
+      },
+    });
+    res.json({ success: true, data: sources });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    const sources = [...liveStore.sources].sort(
+      (a, b) => Number(b.isEnabled) - Number(a.isEnabled) || a.name.localeCompare(b.name)
+    );
+    res.json({ success: true, data: sources });
+  }
 }
 
 export async function createSource(req: Request, res: Response) {
@@ -47,16 +57,37 @@ export async function createSource(req: Request, res: Response) {
     );
   }
 
-  const created = await prisma.newsSource.create({
-    data: {
+  try {
+    const created = await prisma.newsSource.create({
+      data: {
+        name: body.name,
+        feedUrl: body.feedUrl,
+        category: body.category,
+        isEnabled: body.isEnabled,
+        notes: body.notes ?? null,
+      },
+    });
+    res.status(201).json({ success: true, data: created });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    const now = new Date();
+    const created = {
+      id: `live-src-${crypto.randomUUID()}`,
       name: body.name,
       feedUrl: body.feedUrl,
       category: body.category,
       isEnabled: body.isEnabled,
+      lastFetchedAt: null,
+      articlesFetchedCount: 0,
+      lastStatus: 'IDLE',
+      lastError: null,
       notes: body.notes ?? null,
-    },
-  });
-  res.status(201).json({ success: true, data: created });
+      createdAt: now,
+      updatedAt: now,
+    };
+    liveStore.sources.push(created);
+    res.status(201).json({ success: true, data: created });
+  }
 }
 
 export async function updateSource(req: Request, res: Response) {
@@ -75,22 +106,48 @@ export async function updateSource(req: Request, res: Response) {
     }
   }
 
-  const updated = await prisma.newsSource.update({
-    where: { id },
-    data: body,
-  });
-  res.json({ success: true, data: updated });
+  try {
+    const updated = await prisma.newsSource.update({
+      where: { id },
+      data: body,
+    });
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    const src = liveStore.sources.find((s) => s.id === id);
+    if (!src) throw new AppError(404, 'News source not found', 'SOURCE_NOT_FOUND');
+    Object.assign(src, body, { updatedAt: new Date() });
+    res.json({ success: true, data: src });
+  }
 }
 
 export async function deleteSource(req: Request, res: Response) {
   const id = String(req.params.id);
-  await prisma.newsSource.delete({ where: { id } });
-  res.json({ success: true, data: { deleted: true, id } });
+  try {
+    await prisma.newsSource.delete({ where: { id } });
+    res.json({ success: true, data: { deleted: true, id } });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    const idx = liveStore.sources.findIndex((s) => s.id === id);
+    if (idx === -1) throw new AppError(404, 'News source not found', 'SOURCE_NOT_FOUND');
+    liveStore.sources.splice(idx, 1);
+    res.json({ success: true, data: { deleted: true, id } });
+  }
 }
 
 export async function testSourceFeed(req: Request, res: Response) {
   const id = String(req.params.id);
-  const source = await prisma.newsSource.findUnique({ where: { id } });
+  let useLive = false;
+  let source: { id: string; name: string; feedUrl: string } | null = null;
+
+  try {
+    source = await prisma.newsSource.findUnique({ where: { id } });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    useLive = true;
+    source = liveStore.sources.find((s) => s.id === id) ?? null;
+  }
+
   if (!source) {
     throw new AppError(404, 'News source not found', 'SOURCE_NOT_FOUND');
   }
@@ -99,13 +156,18 @@ export async function testSourceFeed(req: Request, res: Response) {
     const { xml, finalUrl } = await fetcher.fetchFeedXml(source.feedUrl);
     const parsed = await parser.parseXml(xml);
 
-    await prisma.newsSource.update({
-      where: { id: source.id },
-      data: {
-        lastStatus: 'OK',
-        lastError: null,
-      },
-    });
+    if (useLive) {
+      const liveSrc = liveStore.sources.find((s) => s.id === id);
+      if (liveSrc) {
+        liveSrc.lastStatus = 'OK';
+        liveSrc.lastError = null;
+      }
+    } else {
+      await prisma.newsSource.update({
+        where: { id: source.id },
+        data: { lastStatus: 'OK', lastError: null },
+      });
+    }
 
     res.json({
       success: true,
@@ -123,13 +185,18 @@ export async function testSourceFeed(req: Request, res: Response) {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to fetch or parse RSS feed';
-    await prisma.newsSource.update({
-      where: { id: source.id },
-      data: {
-        lastStatus: 'ERROR',
-        lastError: message.slice(0, 500),
-      },
-    });
+    if (useLive) {
+      const liveSrc = liveStore.sources.find((s) => s.id === id);
+      if (liveSrc) {
+        liveSrc.lastStatus = 'ERROR';
+        liveSrc.lastError = message.slice(0, 500);
+      }
+    } else {
+      await prisma.newsSource.update({
+        where: { id: source.id },
+        data: { lastStatus: 'ERROR', lastError: message.slice(0, 500) },
+      }).catch(() => {});
+    }
     throw new AppError(422, `RSS feed test failed: ${message}`, 'FEED_TEST_FAILED');
   }
 }

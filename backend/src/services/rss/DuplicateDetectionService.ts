@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { liveStore } from '../../lib/liveStore.js';
 import {
   normalizeTitleFingerprint,
   type NormalizedArticleInput,
@@ -12,7 +13,10 @@ export interface DeduplicationResult {
 }
 
 export class DuplicateDetectionService {
-  async deduplicate(articles: NormalizedArticleInput[]): Promise<DeduplicationResult> {
+  async deduplicate(
+    articles: NormalizedArticleInput[],
+    options: { useLiveMemory?: boolean } = {}
+  ): Promise<DeduplicationResult> {
     const seenUrls = new Set<string>();
     const seenTitles = new Set<string>();
     const batchUnique: NormalizedArticleInput[] = [];
@@ -40,15 +44,20 @@ export class DuplicateDetectionService {
       };
     }
 
-    // Check PostgreSQL for already-stored canonical URLs
-    const existingRows = await prisma.article.findMany({
-      where: {
-        canonicalUrl: { in: batchUnique.map((a) => a.canonicalUrl) },
-      },
-      select: { canonicalUrl: true },
-    });
+    let existingUrlSet: Set<string>;
+    if (options.useLiveMemory) {
+      existingUrlSet = new Set(liveStore.articles.map((a) => a.canonicalUrl));
+    } else {
+      // Check PostgreSQL for already-stored canonical URLs
+      const existingRows = await prisma.article.findMany({
+        where: {
+          canonicalUrl: { in: batchUnique.map((a) => a.canonicalUrl) },
+        },
+        select: { canonicalUrl: true },
+      });
+      existingUrlSet = new Set(existingRows.map((r) => r.canonicalUrl));
+    }
 
-    const existingUrlSet = new Set(existingRows.map((r) => r.canonicalUrl));
     const finalUnique: NormalizedArticleInput[] = [];
     let crossDayDuplicates = 0;
 

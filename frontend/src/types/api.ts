@@ -119,6 +119,8 @@ export interface IntegrationStatus {
 }
 
 export interface DashboardPayload {
+  storageMode?: 'database' | 'live-memory';
+  aiOnlyMode?: boolean;
   metrics: {
     totalArticles: number;
     articlesToday: number;
@@ -144,6 +146,22 @@ export interface DashboardPayload {
     aiNewsTrends: Array<{ date: string; total: number; aiCount: number; highPriority: number }>;
   };
   topStories: Article[];
+}
+
+export interface CollectionRunSummary {
+  executionId: string;
+  status: 'SUCCESS' | 'PARTIAL' | 'FAILED';
+  storageMode: 'database' | 'live-memory';
+  sourcesProcessed: number;
+  sourcesSucceeded: number;
+  sourcesFailed: number;
+  articlesFetched: number;
+  duplicatesFiltered: number;
+  irrelevantFiltered: number;
+  articlesSaved: number;
+  articlesAnalyzed: number;
+  analysisFailed: number;
+  sourceErrors: Array<{ sourceName: string; error: string }>;
 }
 
 export interface LearningRecommendation {

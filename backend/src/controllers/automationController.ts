@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { getIntegrationStatus } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
+import { isDatabaseUnavailableError, liveStore } from '../lib/liveStore.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { NewsCollectionOrchestrator } from '../services/rss/NewsCollectionOrchestrator.js';
 import { NewsAnalysisService } from '../services/ai/NewsAnalysisService.js';
@@ -31,30 +32,50 @@ export const toggleWorkflowSchema = z.object({
 });
 
 export async function getAutomationStatus(_req: Request, res: Response) {
-  const [configs, recentByWorkflow] = await Promise.all([
-    prisma.workflowConfig.findMany({ orderBy: { workflowName: 'asc' } }),
-    prisma.automationExecution.findMany({
-      orderBy: { startedAt: 'desc' },
-      take: 30,
-    }),
-  ]);
+  try {
+    const [configs, recentByWorkflow] = await Promise.all([
+      prisma.workflowConfig.findMany({ orderBy: { workflowName: 'asc' } }),
+      prisma.automationExecution.findMany({
+        orderBy: { startedAt: 'desc' },
+        take: 30,
+      }),
+    ]);
 
-  const workflows = configs.map((cfg) => {
-    const lastExecution = recentByWorkflow.find((ex) => ex.workflowName === cfg.workflowName) ?? null;
-    return {
+    const workflows = configs.map((cfg) => {
+      const lastExecution =
+        recentByWorkflow.find((ex) => ex.workflowName === cfg.workflowName) ?? null;
+      return {
+        ...cfg,
+        nextExecution: scheduler.getNextExecutionForWorkflow(cfg.workflowName),
+        lastExecution,
+      };
+    });
+
+    res.json({
+      success: true,
+      data: {
+        storageMode: 'database',
+        integrations: getIntegrationStatus(),
+        workflows,
+      },
+    });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    const workflows = liveStore.workflows.map((cfg) => ({
       ...cfg,
       nextExecution: scheduler.getNextExecutionForWorkflow(cfg.workflowName),
-      lastExecution,
-    };
-  });
-
-  res.json({
-    success: true,
-    data: {
-      integrations: getIntegrationStatus(),
-      workflows,
-    },
-  });
+      lastExecution:
+        liveStore.executions.find((ex) => ex.workflowName === cfg.workflowName) ?? null,
+    }));
+    res.json({
+      success: true,
+      data: {
+        storageMode: 'live-memory',
+        integrations: getIntegrationStatus(),
+        workflows,
+      },
+    });
+  }
 }
 
 export async function listExecutions(req: Request, res: Response) {
@@ -64,13 +85,21 @@ export async function listExecutions(req: Request, res: Response) {
       ? req.query.workflowName
       : undefined;
 
-  const executions = await prisma.automationExecution.findMany({
-    where: workflowName ? { workflowName } : {},
-    orderBy: { startedAt: 'desc' },
-    take: limit,
-  });
+  try {
+    const executions = await prisma.automationExecution.findMany({
+      where: workflowName ? { workflowName } : {},
+      orderBy: { startedAt: 'desc' },
+      take: limit,
+    });
 
-  res.json({ success: true, data: executions });
+    res.json({ success: true, data: executions });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    const executions = liveStore.executions
+      .filter((e) => !workflowName || e.workflowName === workflowName)
+      .slice(0, limit);
+    res.json({ success: true, data: executions });
+  }
 }
 
 export async function triggerAutomation(req: Request, res: Response) {
@@ -95,8 +124,34 @@ export async function triggerAutomation(req: Request, res: Response) {
   }
 
   if (body.workflow === 'ai-analysis') {
-    const result = await analysisService.analyzePendingArticles(20);
-    res.json({ success: true, data: result });
+    try {
+      const result = await analysisService.analyzePendingArticles(12, {
+        maxDurationMs: 25000,
+        timeoutMs: 12000,
+        maxAttempts: 1,
+      });
+      res.json({ success: true, data: result });
+    } catch (err) {
+      if (!isDatabaseUnavailableError(err)) throw err;
+      let analyzed = 0;
+      let failed = 0;
+      if (analysisService.isConfigured()) {
+        for (const art of liveStore.articles.filter((a) => !a.analyzedAt).slice(0, 6)) {
+          try {
+            const enriched = await analysisService.analyzeArticleData(art, {
+              timeoutMs: 12000,
+              maxAttempts: 1,
+              maxValidationAttempts: 1,
+            });
+            Object.assign(art, enriched);
+            analyzed++;
+          } catch {
+            failed++;
+          }
+        }
+      }
+      res.json({ success: true, data: { analyzed, failed } });
+    }
     return;
   }
 
@@ -112,9 +167,18 @@ export async function sendTestEmail(req: Request, res: Response) {
 export async function toggleWorkflow(req: Request, res: Response) {
   const name = String(req.params.name);
   const body = toggleWorkflowSchema.parse(req.body);
-  const updated = await prisma.workflowConfig.update({
-    where: { workflowName: name },
-    data: { isEnabled: body.isEnabled },
-  });
-  res.json({ success: true, data: updated });
+  try {
+    const updated = await prisma.workflowConfig.update({
+      where: { workflowName: name },
+      data: { isEnabled: body.isEnabled },
+    });
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    const wf = liveStore.workflows.find((w) => w.workflowName === name);
+    if (!wf) throw new AppError(404, 'Workflow not found', 'WORKFLOW_NOT_FOUND');
+    wf.isEnabled = body.isEnabled;
+    wf.updatedAt = new Date();
+    res.json({ success: true, data: wf });
+  }
 }

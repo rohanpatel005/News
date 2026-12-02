@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Edit2, FlaskConical, Plus, Rss, Trash2, X, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, Edit2, ExternalLink, FlaskConical, Plus, Rss, Trash2, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiRequest } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
@@ -18,7 +18,7 @@ import {
   Switch,
 } from '@/components/ui/primitives';
 
-const SOURCE_CATEGORIES = [
+const AI_SOURCE_CATEGORIES = [
   'AI Model Releases',
   'LLM Research',
   'AI Agents',
@@ -27,10 +27,6 @@ const SOURCE_CATEGORIES = [
   'Machine Learning',
   'Deep Learning',
   'AI Developer Tools',
-  'Backend Engineering',
-  'Cloud Infrastructure',
-  'Cybersecurity',
-  'General Technology',
 ];
 
 interface FeedTestResult {
@@ -47,7 +43,7 @@ export function SourcesPage() {
   const [editingSource, setEditingSource] = useState<NewsSource | null>(null);
   const [name, setName] = useState('');
   const [feedUrl, setFeedUrl] = useState('');
-  const [category, setCategory] = useState(SOURCE_CATEGORIES[0]);
+  const [category, setCategory] = useState(AI_SOURCE_CATEGORIES[0]);
   const [notes, setNotes] = useState('');
   const [testResult, setTestResult] = useState<{ sourceName: string; data: FeedTestResult } | null>(null);
 
@@ -60,7 +56,7 @@ export function SourcesPage() {
     setEditingSource(null);
     setName('');
     setFeedUrl('');
-    setCategory(SOURCE_CATEGORIES[0]);
+    setCategory(AI_SOURCE_CATEGORIES[0]);
     setNotes('');
     setModalOpen(true);
   };
@@ -89,7 +85,7 @@ export function SourcesPage() {
       });
     },
     onSuccess: () => {
-      toast.success(editingSource ? 'Source updated.' : 'News source added.');
+      toast.success(editingSource ? 'Source updated.' : 'AI news source added.');
       setModalOpen(false);
       queryClient.invalidateQueries({ queryKey: ['sources'] });
     },
@@ -136,16 +132,18 @@ export function SourcesPage() {
     saveMutation.mutate();
   };
 
-  if (isLoading) return <LoadingState label="Loading news sources..." />;
+  if (isLoading) return <LoadingState label="Loading RSS news sources..." />;
   if (error) return <ErrorState message={(error as Error).message} onRetry={() => refetch()} />;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#CEC2AD] pb-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white">News Sources Management</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Configure RSS/Atom feeds, test live feed reachability, and inspect ingestion health.
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1C1917]">
+            RSS Feeds &amp; Sources
+          </h1>
+          <p className="mt-1 text-sm text-[#575049]">
+            Configure RSS/Atom feeds, test live feed reachability, and monitor AI ingestion health.
           </p>
         </div>
         <Button onClick={openCreateModal}>
@@ -158,7 +156,7 @@ export function SourcesPage() {
         <EmptyState
           icon={Rss}
           title="No news sources configured"
-          description="Add your first RSS or Atom feed to begin collecting AI and backend engineering news."
+          description="Add your first RSS or Atom feed to begin collecting AI news."
           action={<Button onClick={openCreateModal}>Add News Source</Button>}
         />
       ) : (
@@ -169,7 +167,7 @@ export function SourcesPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-semibold text-white">{src.name}</h3>
+                      <h3 className="font-display text-base font-bold text-[#1C1917]">{src.name}</h3>
                       <Badge
                         variant={
                           src.lastStatus === 'OK'
@@ -187,7 +185,7 @@ export function SourcesPage() {
                         {src.lastStatus}
                       </Badge>
                     </div>
-                    <p className="mt-1 break-all font-mono text-xs text-slate-400">{src.feedUrl}</p>
+                    <p className="mt-1 break-all font-mono text-xs text-[#575049]">{src.feedUrl}</p>
                   </div>
                   <Switch
                     checked={src.isEnabled}
@@ -197,22 +195,22 @@ export function SourcesPage() {
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#575049]">
                   <Badge variant="blue">{src.category}</Badge>
-                  <span>Fetched: {src.articlesFetchedCount}</span>
+                  <span className="font-mono">Fetched: {src.articlesFetchedCount}</span>
                   <span>•</span>
-                  <span>Last fetch: {formatDateTime(src.lastFetchedAt)}</span>
+                  <span className="font-mono">Last fetch: {formatDateTime(src.lastFetchedAt)}</span>
                 </div>
 
-                {src.notes ? <p className="text-xs text-slate-400">{src.notes}</p> : null}
+                {src.notes ? <p className="text-xs text-[#575049]">{src.notes}</p> : null}
                 {src.lastError ? (
-                  <p className="rounded-md bg-rose-950/30 border border-rose-500/20 px-2.5 py-1.5 text-xs text-rose-300">
+                  <p className="rounded-md bg-[#F9E7E7] border border-[#D8A3A3] px-2.5 py-1.5 text-xs text-[#8F1F20]">
                     {src.lastError}
                   </p>
                 ) : null}
               </CardContent>
 
-              <div className="flex items-center justify-between border-t border-slate-800/70 px-5 py-3">
+              <div className="flex items-center justify-between border-t border-[#DED4C3] bg-[#EAE2D3]/40 px-5 py-3 rounded-b-xl">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -229,7 +227,7 @@ export function SourcesPage() {
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="text-rose-400 hover:text-rose-300"
+                    className="text-[#8F1F20] hover:text-[#691314]"
                     onClick={() => deleteMutation.mutate(src.id)}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -243,23 +241,28 @@ export function SourcesPage() {
 
       {/* Add / Edit Modal */}
       {modalOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-800 bg-[#0f1623] p-6 shadow-xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingSource ? 'Edit News Source' : 'Add News Source'}
+        >
+          <div className="w-full max-w-md rounded-xl border border-[#292524] bg-[#FBF8F1] p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-semibold text-white">
+              <h2 className="font-display text-base font-bold text-[#1C1917]">
                 {editingSource ? 'Edit News Source' : 'Add News Source'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-[#575049] hover:text-[#1C1917] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Source Name</label>
+                <label className="block text-xs font-semibold text-[#433C36] mb-1">Source Name</label>
                 <Input
                   required
                   value={name}
@@ -268,7 +271,7 @@ export function SourcesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">RSS / Atom URL</label>
+                <label className="block text-xs font-semibold text-[#433C36] mb-1">RSS / Atom URL</label>
                 <Input
                   required
                   type="url"
@@ -278,13 +281,13 @@ export function SourcesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Primary Category</label>
+                <label className="block text-xs font-semibold text-[#433C36] mb-1">Primary AI Category</label>
                 <Select
                   className="w-full"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                 >
-                  {SOURCE_CATEGORIES.map((c) => (
+                  {AI_SOURCE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -292,7 +295,7 @@ export function SourcesPage() {
                 </Select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Notes (optional)</label>
+                <label className="block text-xs font-semibold text-[#433C36] mb-1">Notes (optional)</label>
                 <Input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
@@ -314,32 +317,47 @@ export function SourcesPage() {
 
       {/* Feed Test Preview Modal */}
       {testResult ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-800 bg-[#0f1623] p-6 shadow-xl space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Feed Verification: ${testResult.sourceName}`}
+        >
+          <div className="w-full max-w-lg rounded-xl border border-[#292524] bg-[#FBF8F1] p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">
+              <h3 className="font-display text-base font-bold text-[#1C1917]">
                 Feed Verification: {testResult.sourceName}
               </h3>
               <button
                 type="button"
                 onClick={() => setTestResult(null)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-[#575049] hover:text-[#1C1917] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs text-emerald-200 space-y-1">
+            <div className="rounded-lg border border-[#9EC3AE] bg-[#E4EFE8] p-3 text-xs text-[#1F513B] space-y-1 font-mono">
               <p>Feed Title: {testResult.data.feedTitle}</p>
               <p>Items Found: {testResult.data.itemCount}</p>
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#575049]">
                 Sample Latest Entries
               </p>
               {testResult.data.sampleItems.map((item, idx) => (
-                <div key={idx} className="rounded-lg border border-slate-800 bg-[#090d16] p-3">
-                  <p className="text-sm font-medium text-white">{item.title}</p>
-                  <p className="mt-1 truncate text-xs text-blue-400">{item.link}</p>
+                <div key={idx} className="rounded-lg border border-[#CEC2AD] bg-[#F4EFE6] p-3">
+                  <p className="font-display text-sm font-semibold text-[#1C1917]">{item.title}</p>
+                  {item.link ? (
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 inline-flex items-center gap-1 truncate font-mono text-xs text-[#C84B24] hover:underline"
+                    >
+                      {item.link}
+                      <ExternalLink className="h-3 w-3 shrink-0" />
+                    </a>
+                  ) : null}
                 </div>
               ))}
             </div>

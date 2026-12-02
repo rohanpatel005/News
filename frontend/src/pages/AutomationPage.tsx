@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { apiRequest } from '@/lib/api';
 import { formatDateTime } from '@/lib/utils';
 import type { IntegrationStatus, WorkflowConfig } from '@/types/api';
+import { RunControllerBar } from '@/components/RunControllerBar';
 import {
   Badge,
   Button,
@@ -18,6 +19,7 @@ import {
 } from '@/components/ui/primitives';
 
 interface AutomationStatusResponse {
+  storageMode?: 'database' | 'live-memory';
   integrations: IntegrationStatus;
   workflows: WorkflowConfig[];
 }
@@ -42,6 +44,7 @@ export function AutomationPage() {
       queryClient.invalidateQueries({ queryKey: ['automation-status'] });
       queryClient.invalidateQueries({ queryKey: ['executions'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['news'] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -71,57 +74,26 @@ export function AutomationPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  if (isLoading) return <LoadingState label="Loading automation controls..." />;
-  if (error || !data) {
-    return (
-      <ErrorState
-        message={error instanceof Error ? error.message : 'Unable to load automation status'}
-        onRetry={() => refetch()}
-      />
-    );
-  }
-
-  const { integrations, workflows } = data;
-
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-white">Automation &amp; n8n Orchestration</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Manage scheduled workflows, inspect integration readiness, and trigger pipelines manually.
+      <div className="border-b border-[#CEC2AD] pb-4">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1C1917]">
+          Workflow &amp; Automation Deck
+        </h1>
+        <p className="mt-1 text-sm text-[#575049]">
+          Manage scheduled AI workflows, inspect integration readiness, and trigger pipelines manually.
         </p>
       </div>
 
-      {/* Integration Readiness */}
-      <Card>
-        <CardHeader>
-          <h2 className="text-sm font-semibold text-white">Integration Health (Secrets Managed Server-Side)</h2>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: 'Google Gemini API', ready: integrations.geminiConfigured },
-            { label: 'Gmail OAuth2 / SMTP', ready: integrations.emailConfigured },
-            { label: 'n8n Cloud Webhooks', ready: integrations.n8nConfigured },
-            { label: 'App Cron Scheduler', ready: integrations.schedulerEnabled },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#090d16] px-3.5 py-2.5"
-            >
-              <span className="text-xs font-medium text-slate-300">{item.label}</span>
-              <Badge variant={item.ready ? 'emerald' : 'amber'}>
-                {item.ready ? <CheckCircle2 className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
-                {item.ready ? 'Ready' : 'Unconfigured'}
-              </Badge>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      {/* Always-visible Run Controller */}
+      <RunControllerBar storageMode={data?.storageMode} onRefresh={() => refetch()} />
 
-      {/* Manual Quick Actions */}
+      {/* Manual Quick Actions — always available */}
       <Card>
         <CardHeader>
-          <h2 className="text-sm font-semibold text-white">Manual Controls &amp; Test Email</h2>
+          <h2 className="font-display text-sm font-bold text-[#1C1917]">
+            Manual Pipeline Triggers &amp; Test Email
+          </h2>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2.5">
@@ -130,7 +102,7 @@ export function AutomationPage() {
               disabled={triggerMutation.isPending}
             >
               <Play className="h-4 w-4" />
-              Collect News
+              Collect AI News
             </Button>
             <Button
               variant="violet"
@@ -178,74 +150,115 @@ export function AutomationPage() {
         </CardContent>
       </Card>
 
-      {/* Workflow Cards */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {workflows.map((wf) => (
-          <Card key={wf.id} className="flex flex-col justify-between">
-            <CardContent className="space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-semibold text-white">{wf.displayName}</h3>
-                  <p className="mt-1 font-mono text-xs text-blue-400">
-                    {wf.cronExpression} ({wf.timezone})
-                  </p>
+      {isLoading ? (
+        <LoadingState label="Loading workflow status..." />
+      ) : error || !data ? (
+        <ErrorState
+          message={error instanceof Error ? error.message : 'Unable to load workflow status'}
+          onRetry={() => refetch()}
+        />
+      ) : (
+        <>
+          {/* Integration Readiness */}
+          <Card>
+            <CardHeader>
+              <h2 className="font-display text-sm font-bold text-[#1C1917]">
+                Integration Health (Secrets Managed Server-Side)
+              </h2>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { label: 'Google Gemini API', ready: data.integrations.geminiConfigured },
+                { label: 'Gmail OAuth2 / SMTP', ready: data.integrations.emailConfigured },
+                { label: 'n8n Cloud Webhooks', ready: data.integrations.n8nConfigured },
+                { label: 'App Cron Scheduler', ready: data.integrations.schedulerEnabled },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between rounded-lg border border-[#CEC2AD] bg-[#EAE2D3]/60 px-3.5 py-2.5"
+                >
+                  <span className="text-xs font-semibold text-[#1C1917]">{item.label}</span>
+                  <Badge variant={item.ready ? 'emerald' : 'amber'}>
+                    {item.ready ? <CheckCircle2 className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
+                    {item.ready ? 'Ready' : 'Unconfigured'}
+                  </Badge>
                 </div>
-                <Switch
-                  checked={wf.isEnabled}
-                  onCheckedChange={(checked) =>
-                    toggleMutation.mutate({ name: wf.workflowName, isEnabled: checked })
-                  }
-                />
-              </div>
-              <p className="text-xs leading-relaxed text-slate-400">{wf.description}</p>
-
-              <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#090d16] p-3 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Last Execution:</span>
-                  <span className="text-slate-200">
-                    {wf.lastExecution ? formatDateTime(wf.lastExecution.startedAt) : 'Never'}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Last Status:</span>
-                  {wf.lastExecution ? (
-                    <Badge
-                      variant={
-                        wf.lastExecution.status === 'SUCCESS'
-                          ? 'emerald'
-                          : wf.lastExecution.status === 'FAILED'
-                            ? 'rose'
-                            : 'amber'
-                      }
-                    >
-                      {wf.lastExecution.status}
-                    </Badge>
-                  ) : (
-                    <span className="text-slate-500">—</span>
-                  )}
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Next Execution:</span>
-                  <span className="text-slate-200">{formatDateTime(wf.nextExecution)}</span>
-                </div>
-              </div>
+              ))}
             </CardContent>
-
-            <div className="border-t border-slate-800/70 px-5 py-3">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="w-full"
-                disabled={triggerMutation.isPending}
-                onClick={() => triggerMutation.mutate(wf.workflowName)}
-              >
-                <Play className="h-3.5 w-3.5" />
-                Run Now
-              </Button>
-            </div>
           </Card>
-        ))}
-      </div>
+
+          {/* Workflow Cards */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {data.workflows.map((wf) => (
+              <Card key={wf.id} className="flex flex-col justify-between">
+                <CardContent className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-base font-bold text-[#1C1917]">
+                        {wf.displayName}
+                      </h3>
+                      <p className="mt-1 font-mono text-xs text-[#9E3516]">
+                        {wf.cronExpression} ({wf.timezone})
+                      </p>
+                    </div>
+                    <Switch
+                      checked={wf.isEnabled}
+                      onCheckedChange={(checked) =>
+                        toggleMutation.mutate({ name: wf.workflowName, isEnabled: checked })
+                      }
+                    />
+                  </div>
+                  <p className="text-xs leading-relaxed text-[#575049]">{wf.description}</p>
+
+                  <div className="space-y-1.5 rounded-lg border border-[#CEC2AD] bg-[#EAE2D3]/50 p-3 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-[#575049]">Last Execution:</span>
+                      <span className="font-mono text-[#1C1917]">
+                        {wf.lastExecution ? formatDateTime(wf.lastExecution.startedAt) : 'Never'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#575049]">Last Status:</span>
+                      {wf.lastExecution ? (
+                        <Badge
+                          variant={
+                            wf.lastExecution.status === 'SUCCESS'
+                              ? 'emerald'
+                              : wf.lastExecution.status === 'FAILED'
+                                ? 'rose'
+                                : 'amber'
+                          }
+                        >
+                          {wf.lastExecution.status}
+                        </Badge>
+                      ) : (
+                        <span className="text-[#756C63]">—</span>
+                      )}
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#575049]">Next Execution:</span>
+                      <span className="font-mono text-[#1C1917]">{formatDateTime(wf.nextExecution)}</span>
+                    </div>
+                  </div>
+                </CardContent>
+
+                <div className="border-t border-[#DED4C3] px-5 py-3">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="w-full"
+                    disabled={triggerMutation.isPending}
+                    onClick={() => triggerMutation.mutate(wf.workflowName)}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Run Now
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

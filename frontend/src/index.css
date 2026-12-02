@@ -2,35 +2,52 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
+    --paper: #F4EFE6;
+    --paper-card: #FBF8F1;
+    --paper-inset: #EAE2D3;
+    --ink: #1C1917;
+    --ink-muted: #575049;
+    --rule: #CEC2AD;
+    --rule-strong: #292524;
+    --vermilion: #C84B24;
+    --vermilion-hover: #AD3D1B;
+    --sage: #2D6A4F;
+    --ochre: #9A6316;
+    --crimson: #9E2A2B;
   }
 
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #090d16;
-    color: #f1f5f9;
+    font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--paper);
+    color: var(--ink);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Bitter', Georgia, Cambria, serif;
   }
 
   code, pre, .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: 'Courier Prime', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 }
 
-/* Custom sleek dark scrollbar */
+/* Warm retro newsprint scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #090d16;
+  background: #EAE2D3;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 9999px;
+  background: #BBAE97;
+  border-radius: 4px;
+  border: 2px solid #EAE2D3;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #8F826C;
 }

@@ -102,11 +102,13 @@ export function PostsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#CEC2AD] pb-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Weekly Learn &amp; Grow Posts</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Generated every Tuesday &amp; Friday at 9:00 AM IST. Posts always require human approval and are never auto-published.
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1C1917]">
+            Weekly Learn &amp; Grow Posts
+          </h1>
+          <p className="mt-1 text-sm text-[#575049]">
+            Generated every Tuesday &amp; Friday at 9:00 AM IST. Posts require human approval and are never auto-published.
           </p>
         </div>
         <Button
@@ -137,7 +139,7 @@ export function PostsPage() {
         <EmptyState
           icon={FileText}
           title="No Learn & Grow posts yet"
-          description="Collect and analyze news first, then click Generate Post Now to create a 250–400 word technical draft."
+          description="Collect and enrich AI news first, then click Generate Post Now to create a 250–400 word technical draft."
           action={
             <Button variant="violet" onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
               Generate First Draft
@@ -165,7 +167,7 @@ export function PostsPage() {
                       <Badge variant={statusVariant}>{post.status}</Badge>
                       <Badge variant="default">{post.wordCount} words</Badge>
                       {post.article?.category ? <Badge variant="violet">{post.article.category}</Badge> : null}
-                      <span className="text-xs text-slate-400">
+                      <span className="font-mono text-xs text-[#575049]">
                         Created {formatDateTime(post.createdAt)}
                       </span>
                     </div>
@@ -176,7 +178,7 @@ export function PostsPage() {
                         className="mt-2 font-semibold"
                       />
                     ) : (
-                      <h3 className="text-lg font-semibold text-white">{post.title}</h3>
+                      <h3 className="font-display text-lg font-bold text-[#1C1917]">{post.title}</h3>
                     )}
                   </div>
 
@@ -265,21 +267,21 @@ export function PostsPage() {
                       </div>
                     </div>
                   ) : (
-                    <pre className="whitespace-pre-wrap rounded-lg border border-slate-800/80 bg-[#090d16] p-4 font-sans text-sm leading-relaxed text-slate-200">
+                    <pre className="whitespace-pre-wrap rounded-lg border border-[#CEC2AD] bg-[#F4EFE6] p-4 font-sans text-sm leading-relaxed text-[#1C1917]">
                       {post.content}
                     </pre>
                   )}
 
                   {post.article ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#575049]">
                       <span>
-                        Source article: <strong className="text-slate-300">{post.article.title}</strong> ({post.article.publisher})
+                        Source article: <strong className="text-[#1C1917]">{post.article.title}</strong> ({post.article.publisher})
                       </span>
                       <a
                         href={post.article.canonicalUrl}
                         target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-[#C84B24] hover:text-[#AD3D1B]"
                       >
                         Open Original Source <ExternalLink className="h-3.5 w-3.5" />
                       </a>

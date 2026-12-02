@@ -12,6 +12,9 @@ export interface StructuredPromptOptions<T> {
   zodSchema: z.ZodType<T>;
   temperature?: number;
   maxOutputTokens?: number;
+  timeoutMs?: number;
+  maxAttempts?: number;
+  maxValidationAttempts?: number;
 }
 
 export class GeminiClient {
@@ -40,7 +43,9 @@ export class GeminiClient {
    */
   async generateStructuredJson<T>(options: StructuredPromptOptions<T>): Promise<T> {
     const client = this.getClient();
-    const maxValidationAttempts = 3;
+    const maxValidationAttempts = options.maxValidationAttempts ?? 3;
+    const callTimeoutMs = options.timeoutMs ?? env.GEMINI_TIMEOUT_MS;
+    const maxAttempts = options.maxAttempts ?? 3;
     let lastValidationError: string | null = null;
 
     for (let validationAttempt = 1; validationAttempt <= maxValidationAttempts; validationAttempt++) {
@@ -52,7 +57,7 @@ export class GeminiClient {
       const rawText = await withRetry(
         async () => {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), env.GEMINI_TIMEOUT_MS);
+          const timer = setTimeout(() => controller.abort(), callTimeoutMs);
 
           try {
             const interaction = await client.interactions.create(
@@ -73,7 +78,7 @@ export class GeminiClient {
               },
               {
                 signal: controller.signal,
-                timeout_ms: env.GEMINI_TIMEOUT_MS,
+                timeout_ms: callTimeoutMs,
               }
             );
 
@@ -87,7 +92,7 @@ export class GeminiClient {
           }
         },
         {
-          maxAttempts: 3,
+          maxAttempts,
           baseDelayMs: 1000,
           shouldRetry: (err) => {
             if (err instanceof AppError && err.code === 'GEMINI_NOT_CONFIGURED') return false;

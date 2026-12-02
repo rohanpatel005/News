@@ -2,7 +2,9 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { env, getIntegrationStatus } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
+import { isDatabaseUnavailableError, liveStore } from '../lib/liveStore.js';
 import { NEWS_CATEGORIES } from '../services/ai/NewsAnalysisService.js';
+import { AI_ONLY_CATEGORIES } from '../services/rss/NewsFilteringService.js';
 
 export const updateSettingsSchema = z.object({
   recipientEmail: z.string().email(),
@@ -36,7 +38,7 @@ async function getOrCreateSettings() {
       dailyDigestTime: '08:00',
       dailyDigestMaxStories: 8,
       weeklyPostEnabled: true,
-      preferredCategories: [...NEWS_CATEGORIES],
+      preferredCategories: [...AI_ONLY_CATEGORIES],
       minimumImportanceScore: 6,
     },
     include: { user: { select: { id: true, name: true, email: true } } },
@@ -44,35 +46,53 @@ async function getOrCreateSettings() {
 }
 
 export async function getSettings(_req: Request, res: Response) {
-  const settings = await getOrCreateSettings();
-  res.json({
-    success: true,
-    data: {
-      settings,
-      integrations: getIntegrationStatus(),
-      availableCategories: [...NEWS_CATEGORIES],
-    },
-  });
+  try {
+    const settings = await getOrCreateSettings();
+    res.json({
+      success: true,
+      data: {
+        settings,
+        integrations: getIntegrationStatus(),
+        availableCategories: [...AI_ONLY_CATEGORIES],
+      },
+    });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    res.json({
+      success: true,
+      data: {
+        settings: liveStore.settings,
+        integrations: getIntegrationStatus(),
+        availableCategories: [...AI_ONLY_CATEGORIES],
+      },
+    });
+  }
 }
 
 export async function updateSettings(req: Request, res: Response) {
   const body = updateSettingsSchema.parse(req.body);
-  const current = await getOrCreateSettings();
+  try {
+    const current = await getOrCreateSettings();
 
-  const updated = await prisma.userSettings.update({
-    where: { id: current.id },
-    data: {
-      recipientEmail: body.recipientEmail,
-      timezone: body.timezone,
-      dailyDigestEnabled: body.dailyDigestEnabled,
-      dailyDigestTime: body.dailyDigestTime,
-      dailyDigestMaxStories: body.dailyDigestMaxStories,
-      weeklyPostEnabled: body.weeklyPostEnabled,
-      preferredCategories: body.preferredCategories,
-      minimumImportanceScore: body.minimumImportanceScore,
-    },
-    include: { user: { select: { id: true, name: true, email: true } } },
-  });
+    const updated = await prisma.userSettings.update({
+      where: { id: current.id },
+      data: {
+        recipientEmail: body.recipientEmail,
+        timezone: body.timezone,
+        dailyDigestEnabled: body.dailyDigestEnabled,
+        dailyDigestTime: body.dailyDigestTime,
+        dailyDigestMaxStories: body.dailyDigestMaxStories,
+        weeklyPostEnabled: body.weeklyPostEnabled,
+        preferredCategories: body.preferredCategories,
+        minimumImportanceScore: body.minimumImportanceScore,
+      },
+      include: { user: { select: { id: true, name: true, email: true } } },
+    });
 
-  res.json({ success: true, data: updated });
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    Object.assign(liveStore.settings, body, { updatedAt: new Date() });
+    res.json({ success: true, data: liveStore.settings });
+  }
 }

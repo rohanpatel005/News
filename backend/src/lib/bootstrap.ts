@@ -41,16 +41,16 @@ const INITIAL_NEWS_SOURCES = [
   {
     name: 'The Verge',
     feedUrl: 'https://www.theverge.com/rss/index.xml',
-    category: 'General Technology',
+    category: 'Generative AI',
     isEnabled: true,
-    notes: 'The Verge full Atom feed (filtered by AI/engineering relevance).',
+    notes: 'The Verge full Atom feed (strictly filtered for AI-only relevance).',
   },
   {
     name: 'Ars Technica',
     feedUrl: 'https://arstechnica.com/feed/',
-    category: 'Backend Engineering',
+    category: 'LLM Research',
     isEnabled: true,
-    notes: 'Ars Technica technology & systems journalism RSS.',
+    notes: 'Ars Technica technology RSS (strictly filtered for AI-only relevance).',
   },
   {
     name: 'arXiv CS.AI',

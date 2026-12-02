@@ -111,17 +111,18 @@ export class NewsAnalysisService {
     return this.gemini.isConfigured();
   }
 
-  async analyzeArticleById(articleId: string) {
-    const article = await prisma.article.findUnique({
-      where: { id: articleId },
-      include: { source: true },
-    });
-
-    if (!article) {
-      throw new Error(`Article ${articleId} not found`);
-    }
-
-    const userPrompt = `Analyze the following news article and return a structured JSON assessment.
+  async analyzeArticleData(
+    article: {
+      title: string;
+      publisher: string;
+      canonicalUrl: string;
+      publishedAt: Date;
+      description: string;
+      content: string;
+    },
+    options?: { timeoutMs?: number; maxAttempts?: number; maxValidationAttempts?: number }
+  ) {
+    const userPrompt = `Analyze the following AI news article and return a structured JSON assessment.
 
 Metadata (trusted):
 - Original Headline: ${article.title}
@@ -147,6 +148,9 @@ Requirements:
       jsonSchema: ANALYSIS_JSON_SCHEMA,
       zodSchema: ArticleAnalysisZodSchema,
       temperature: 0.15,
+      timeoutMs: options?.timeoutMs,
+      maxAttempts: options?.maxAttempts,
+      maxValidationAttempts: options?.maxValidationAttempts,
     });
 
     const developerImpact = `Backend Engineers: ${result.impactOnBackendEngineers}\n\nAI Engineers: ${result.impactOnAiEngineers}`;
@@ -155,31 +159,52 @@ Requirements:
         ? result.learningDocsUrl
         : article.canonicalUrl;
 
+    return {
+      category: result.category,
+      summary: result.summary,
+      technicalInnovation: result.whatIsTechnicallyNew,
+      whyItMatters: result.whyDoesThisMatter,
+      developerImpact,
+      backendImpact: result.impactOnBackendEngineers,
+      aiEngineerImpact: result.impactOnAiEngineers,
+      learningRecommendation: result.practicalLearningRecommendation,
+      learningTopic: result.learningTopic,
+      learningDifficulty: result.learningDifficulty,
+      learningPrerequisites: result.learningPrerequisites,
+      learningExercise: result.learningExercise,
+      learningDocsUrl: safeDocsUrl,
+      importanceScore: result.importanceScore,
+      relevanceScore: result.relevanceScore,
+      verificationStatus: result.verificationStatus,
+      analyzedAt: new Date(),
+    };
+  }
+
+  async analyzeArticleById(
+    articleId: string,
+    options?: { timeoutMs?: number; maxAttempts?: number; maxValidationAttempts?: number }
+  ) {
+    const article = await prisma.article.findUnique({
+      where: { id: articleId },
+      include: { source: true },
+    });
+
+    if (!article) {
+      throw new Error(`Article ${articleId} not found`);
+    }
+
+    const analysisFields = await this.analyzeArticleData(article, options);
+
     return prisma.article.update({
       where: { id: article.id },
-      data: {
-        category: result.category,
-        summary: result.summary,
-        technicalInnovation: result.whatIsTechnicallyNew,
-        whyItMatters: result.whyDoesThisMatter,
-        developerImpact,
-        backendImpact: result.impactOnBackendEngineers,
-        aiEngineerImpact: result.impactOnAiEngineers,
-        learningRecommendation: result.practicalLearningRecommendation,
-        learningTopic: result.learningTopic,
-        learningDifficulty: result.learningDifficulty,
-        learningPrerequisites: result.learningPrerequisites,
-        learningExercise: result.learningExercise,
-        learningDocsUrl: safeDocsUrl,
-        importanceScore: result.importanceScore,
-        relevanceScore: result.relevanceScore,
-        verificationStatus: result.verificationStatus,
-        analyzedAt: new Date(),
-      },
+      data: analysisFields,
     });
   }
 
-  async analyzePendingArticles(limit = 15): Promise<{ analyzed: number; failed: number }> {
+  async analyzePendingArticles(
+    limit = 15,
+    options?: { maxDurationMs?: number; timeoutMs?: number; maxAttempts?: number }
+  ): Promise<{ analyzed: number; failed: number }> {
     if (!this.isConfigured()) {
       logger.warn('Skipping AI analysis because GEMINI_API_KEY is not configured');
       return { analyzed: 0, failed: 0 };
@@ -195,13 +220,27 @@ Requirements:
     let analyzed = 0;
     let failed = 0;
     const concurrency = 3;
+    const startedAt = Date.now();
+    const maxDurationMs = options?.maxDurationMs ?? 120000;
 
     for (let i = 0; i < pending.length; i += concurrency) {
+      if (Date.now() - startedAt > maxDurationMs) {
+        logger.info('Stopping batch AI analysis early to respect time budget', {
+          analyzed,
+          remaining: pending.length - i,
+        });
+        break;
+      }
+
       const chunk = pending.slice(i, i + concurrency);
       await Promise.all(
         chunk.map(async (item) => {
           try {
-            await this.analyzeArticleById(item.id);
+            await this.analyzeArticleById(item.id, {
+              timeoutMs: options?.timeoutMs,
+              maxAttempts: options?.maxAttempts,
+              maxValidationAttempts: options?.maxAttempts ? 1 : undefined,
+            });
             analyzed++;
           } catch (err) {
             failed++;

@@ -81,7 +81,7 @@ export function SettingsPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (preferredCategories.length === 0) {
-      toast.error('Select at least one preferred category.');
+      toast.error('Select at least one preferred AI category.');
       return;
     }
     saveMutation.mutate();
@@ -99,21 +99,25 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-semibold text-white">Digest &amp; Automation Settings</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Configure daily email briefing thresholds, preferred AI/engineering topics, and weekly post generation.
+      <div className="border-b border-[#CEC2AD] pb-4">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1C1917]">
+          Digest &amp; AI Preferences
+        </h1>
+        <p className="mt-1 text-sm text-[#575049]">
+          Configure daily AI briefing thresholds, preferred AI topics, and weekly post generation.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <Card>
           <CardHeader>
-            <h2 className="text-sm font-semibold text-white">Email Delivery &amp; Schedule</h2>
+            <h2 className="font-display text-sm font-bold text-[#1C1917]">
+              Email Delivery &amp; Schedule
+            </h2>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-[#433C36] mb-1">
                 Recipient Email Address
               </label>
               <Input
@@ -125,7 +129,7 @@ export function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Timezone</label>
+              <label className="block text-xs font-semibold text-[#433C36] mb-1">Timezone</label>
               <Select
                 className="w-full"
                 value={timezone}
@@ -140,7 +144,7 @@ export function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-[#433C36] mb-1">
                 Daily Digest Time
               </label>
               <Input
@@ -151,7 +155,7 @@ export function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-[#433C36] mb-1">
                 Max Stories in Daily Digest (5–10)
               </label>
               <Input
@@ -164,7 +168,7 @@ export function SettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-[#433C36] mb-1">
                 Minimum Importance Score (1–10)
               </label>
               <Input
@@ -176,18 +180,18 @@ export function SettingsPage() {
               />
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="flex items-center justify-between rounded-lg border border-[#CEC2AD] bg-[#EAE2D3]/50 p-3">
               <div>
-                <p className="text-sm font-medium text-white">Daily Email Digest</p>
-                <p className="text-xs text-slate-400">Send morning AI &amp; tech briefing</p>
+                <p className="text-sm font-semibold text-[#1C1917]">Daily Email Digest</p>
+                <p className="text-xs text-[#575049]">Send morning AI briefing</p>
               </div>
               <Switch checked={dailyDigestEnabled} onCheckedChange={setDailyDigestEnabled} />
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#090d16] p-3">
+            <div className="flex items-center justify-between rounded-lg border border-[#CEC2AD] bg-[#EAE2D3]/50 p-3">
               <div>
-                <p className="text-sm font-medium text-white">Weekly Learn &amp; Grow</p>
-                <p className="text-xs text-slate-400">Draft posts Tue &amp; Fri 9:00 AM IST</p>
+                <p className="text-sm font-semibold text-[#1C1917]">Weekly Learn &amp; Grow</p>
+                <p className="text-xs text-[#575049]">Draft posts Tue &amp; Fri 9:00 AM IST</p>
               </div>
               <Switch checked={weeklyPostEnabled} onCheckedChange={setWeeklyPostEnabled} />
             </div>
@@ -196,7 +200,9 @@ export function SettingsPage() {
 
         <Card>
           <CardHeader>
-            <h2 className="text-sm font-semibold text-white">Preferred News Categories</h2>
+            <h2 className="font-display text-sm font-bold text-[#1C1917]">
+              Preferred AI Categories
+            </h2>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {data.availableCategories.map((cat) => {
@@ -206,10 +212,10 @@ export function SettingsPage() {
                   key={cat}
                   type="button"
                   onClick={() => toggleCategory(cat)}
-                  className={`rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer ${
+                  className={`rounded-lg border px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
                     selected
-                      ? 'border-blue-500/50 bg-blue-600/15 text-blue-200'
-                      : 'border-slate-800 bg-[#090d16] text-slate-400 hover:border-slate-700'
+                      ? 'border-[#963416] bg-[#F8EAE3] text-[#9E3516]'
+                      : 'border-[#CEC2AD] bg-[#F4EFE6] text-[#575049] hover:border-[#292524]'
                   }`}
                 >
                   {cat}

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { isDatabaseUnavailableError } from '../lib/liveStore.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
   WeeklyPostGeneratorService,
@@ -26,24 +27,29 @@ export async function listPosts(req: Request, res: Response) {
       ? { status: status as 'DRAFT' | 'APPROVED' | 'PUBLISHED' | 'REJECTED' }
       : {};
 
-  const posts = await prisma.post.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-    include: {
-      article: {
-        select: {
-          id: true,
-          title: true,
-          publisher: true,
-          canonicalUrl: true,
-          category: true,
-          importanceScore: true,
+  try {
+    const posts = await prisma.post.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        article: {
+          select: {
+            id: true,
+            title: true,
+            publisher: true,
+            canonicalUrl: true,
+            category: true,
+            importanceScore: true,
+          },
         },
       },
-    },
-  });
+    });
 
-  res.json({ success: true, data: posts });
+    res.json({ success: true, data: posts });
+  } catch (err) {
+    if (!isDatabaseUnavailableError(err)) throw err;
+    res.json({ success: true, data: [] });
+  }
 }
 
 export async function getPostById(req: Request, res: Response) {

@@ -24,16 +24,18 @@ export function LearningPage() {
       ),
   });
 
-  if (isLoading) return <LoadingState label="Loading AI learning recommendations..." />;
+  if (isLoading) return <LoadingState label="Loading AI study tracks..." />;
   if (error) return <ErrorState message={(error as Error).message} onRetry={() => refetch()} />;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#CEC2AD] pb-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white">AI Learning Recommendations</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Hands-on engineering exercises and study tracks extracted from recent AI &amp; backend breakthroughs.
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1C1917]">
+            AI Study Tracks
+          </h1>
+          <p className="mt-1 text-sm text-[#575049]">
+            Hands-on engineering exercises and reading tracks extracted from recent AI breakthroughs.
           </p>
         </div>
         <Select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
@@ -47,8 +49,8 @@ export function LearningPage() {
       {!data || data.length === 0 ? (
         <EmptyState
           icon={GraduationCap}
-          title="No learning recommendations yet"
-          description="Analyze collected articles with Gemini to generate structured engineering exercises and reading tracks."
+          title="No study tracks generated yet"
+          description="Fetch AI news and click Enrich with Gemini to extract structured engineering exercises and study tracks."
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -71,49 +73,51 @@ export function LearningPage() {
                     {item.category ? <Badge variant="blue">{item.category}</Badge> : null}
                   </div>
                   {item.importanceScore ? (
-                    <span className="font-mono text-xs text-slate-400">
+                    <span className="font-mono text-xs text-[#575049]">
                       Score {item.importanceScore}/10
                     </span>
                   ) : null}
                 </div>
 
-                <h3 className="text-base font-semibold text-white">{item.topic}</h3>
-                <p className="text-xs text-slate-400">
-                  Inspired by: <span className="text-slate-300">{item.sourceArticleTitle}</span> ({item.publisher})
+                <h3 className="font-display text-base font-bold text-[#1C1917]">{item.topic}</h3>
+                <p className="text-xs text-[#575049]">
+                  Inspired by:{' '}
+                  <span className="font-semibold text-[#1C1917]">{item.sourceArticleTitle}</span> (
+                  {item.publisher})
                 </p>
 
                 <div className="space-y-2 pt-1 text-sm">
                   <div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#575049]">
                       Why It Matters
                     </span>
-                    <p className="mt-0.5 text-slate-300">{item.whyItMatters}</p>
+                    <p className="mt-0.5 text-[#38322D]">{item.whyItMatters}</p>
                   </div>
                   <div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#575049]">
                       Prerequisites
                     </span>
-                    <p className="mt-0.5 text-slate-300">{item.prerequisites}</p>
+                    <p className="mt-0.5 text-[#38322D]">{item.prerequisites}</p>
                   </div>
-                  <div className="rounded-lg border border-blue-500/20 bg-blue-950/20 p-3">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-blue-300">
+                  <div className="rounded-lg border border-[#ABC2D6] bg-[#E5EEF5] p-3">
+                    <div className="flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#1F496B]">
                       <Wrench className="h-3.5 w-3.5" />
                       Practical Exercise
                     </div>
-                    <p className="mt-1 text-sm text-slate-200">{item.practicalExercise}</p>
+                    <p className="mt-1 text-sm text-[#1C1917]">{item.practicalExercise}</p>
                   </div>
                 </div>
               </CardContent>
 
-              <div className="border-t border-slate-800/70 px-5 py-3 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                  <BookOpen className="h-3.5 w-3.5" /> Official Documentation
+              <div className="border-t border-[#DED4C3] bg-[#EAE2D3]/40 px-5 py-3 flex items-center justify-between rounded-b-xl">
+                <span className="inline-flex items-center gap-1 text-xs text-[#575049]">
+                  <BookOpen className="h-3.5 w-3.5" /> Reference Source
                 </span>
                 <a
                   href={item.officialDocsUrl}
                   target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#C84B24] hover:text-[#AD3D1B]"
                 >
                   Open Reference <ExternalLink className="h-3.5 w-3.5" />
                 </a>
