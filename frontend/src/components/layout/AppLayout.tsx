@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   Activity,
@@ -33,9 +33,15 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [tokenModalOpen, setTokenModalOpen] = useState(false);
   const [tokenInput, setTokenInput] = useState(getStoredApiToken());
+  const hasAutoPromptedRef = useRef(false);
 
   useEffect(() => {
-    const onUnauthorized = () => setTokenModalOpen(true);
+    const onUnauthorized = () => {
+      if (!hasAutoPromptedRef.current) {
+        hasAutoPromptedRef.current = true;
+        setTokenModalOpen(true);
+      }
+    };
     window.addEventListener('pulseai:unauthorized', onUnauthorized);
     return () => window.removeEventListener('pulseai:unauthorized', onUnauthorized);
   }, []);
